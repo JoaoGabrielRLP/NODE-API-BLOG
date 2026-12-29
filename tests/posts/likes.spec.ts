@@ -6,7 +6,7 @@ import { db } from '../../src/db/index.js';
 import { likes } from '../../src/db/schema.js';
 import { cleanDatabase, closeDatabase } from '../helpers/database.js';
 
-describe('POST /api/posts/:id/likes', () => {
+describe('POST and DELETE /api/posts/:id/likes', () => {
   const app = createApp();
 
   beforeEach(async () => {
@@ -95,17 +95,33 @@ describe('POST /api/posts/:id/likes', () => {
     const invalid = await request(app)
       .post('/api/posts/0/likes')
       .set('Authorization', `Bearer ${alice.token}`);
+    const invalidUnlike = await request(app)
+      .delete('/api/posts/0/likes')
+      .set('Authorization', `Bearer ${alice.token}`);
     const unauthorized = await request(app).post('/api/posts/1/likes');
+    const unauthorizedUnlike = await request(app).delete('/api/posts/1/likes');
     const notFound = await request(app)
       .post('/api/posts/99999/likes')
+      .set('Authorization', `Bearer ${alice.token}`);
+    const notFoundUnlike = await request(app)
+      .delete('/api/posts/99999/likes')
       .set('Authorization', `Bearer ${alice.token}`);
 
     expect(invalid.status).toBe(400);
     expect(invalid.body.error.code).toBe('VALIDATION_ERROR');
+    expect(invalidUnlike.status).toBe(400);
+    expect(invalidUnlike.body.error.code).toBe('VALIDATION_ERROR');
     expect(unauthorized.status).toBe(401);
     expect(unauthorized.body.error.code).toBe('UNAUTHORIZED');
+    expect(unauthorizedUnlike.status).toBe(401);
+    expect(unauthorizedUnlike.body.error.code).toBe('UNAUTHORIZED');
     expect(notFound.status).toBe(404);
     expect(notFound.body.error).toEqual({
+      code: 'NOT_FOUND',
+      message: 'Post not found',
+    });
+    expect(notFoundUnlike.status).toBe(404);
+    expect(notFoundUnlike.body.error).toEqual({
       code: 'NOT_FOUND',
       message: 'Post not found',
     });
