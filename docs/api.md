@@ -6,13 +6,15 @@ Documento de contrato derivado do [PRD](./project-prd.md). Define visão geral, 
 
 ## 1. Visão geral
 
-API de blog com autenticação de usuários e gestão de posts.
+API de blog com autenticação de usuários, gestão de posts, likes e replies.
 
 - Cadastro e login geram um **token de sessão** persistido no banco e retornado ao cliente.
 - Rotas protegidas exigem `Authorization: Bearer <token>`.
 - Usuários autenticados podem criar, editar e excluir **apenas os próprios posts**.
+- Usuários autenticados podem curtir/descurtir posts e responder a posts.
+- Replies são públicas; somente o autor de uma reply pode apagá-la.
 - Listagem e consulta individual de posts são **públicas**.
-- Escopo limitado a **auth + posts** (sem perfil, logout, papéis de admin, soft delete, etc.).
+- Escopo limitado a **auth + posts + likes + replies** (sem perfil, logout, papéis de admin, soft delete, etc.).
 
 ### Relacionamentos
 
@@ -20,8 +22,10 @@ API de blog com autenticação de usuários e gestão de posts.
 |--------|-------------------|-------------|
 | `users` | `id`, `name`, `email`, `password` (hash), `token` (sessão) | `email` único |
 | `posts` | `id`, `title`, `content`, `createdAt`, `authorId` | Relação 1:N com `users` |
+| `likes` | usuário e post curtido | Um usuário pode curtir um post uma única vez |
+| `replies` | `id`, `content`, `createdAt`, `authorId`, `postId` | Resposta direta a um post |
 
-Um usuário pode ter vários posts; cada post pertence a um único usuário.
+Um usuário pode ter vários posts, likes e replies; cada post pertence a um único usuário e pode ter vários likes e replies. Replies não formam threads.
 
 ---
 
@@ -157,6 +161,10 @@ Todas as respostas de erro usam o mesmo envelope:
 | `POST` | `/api/posts` | Sim | Criar post |
 | `PUT` | `/api/posts/:id` | Sim | Atualizar parcialmente o próprio post |
 | `DELETE` | `/api/posts/:id` | Sim | Excluir (hard delete) o próprio post |
+| `POST` | `/api/posts/:id/likes` | Sim | Curtir um post (idempotente) |
+| `DELETE` | `/api/posts/:id/likes` | Sim | Descurtir um post |
+| `POST` | `/api/posts/:id/replies` | Sim | Responder a um post |
+| `DELETE` | `/api/posts/:postId/replies/:replyId` | Sim | Excluir a própria reply |
 
 ---
 
@@ -255,7 +263,7 @@ Autentica com e-mail e senha. Em sucesso, gera e persiste novo token de sessão 
 
 ### 5.3 `GET /api/posts`
 
-Listagem pública de posts em ordem cronológica inversa (`createdAt` desc). Inclui o nome do autor (não o e-mail).
+Listagem pública de posts em ordem cronológica inversa (`createdAt` desc). Inclui o nome do autor (não o e-mail), a quantidade de likes e todas as replies, ordenadas da mais antiga para a mais recente.
 
 | | |
 |--|--|
@@ -282,7 +290,19 @@ Listagem pública de posts em ordem cronológica inversa (`createdAt` desc). Inc
       "author": {
         "id": 1,
         "name": "string"
-      }
+      },
+      "likesCount": 3,
+      "replies": [
+        {
+          "id": 1,
+          "content": "string",
+          "createdAt": "2026-08-07T21:10:00.000Z",
+          "author": {
+            "id": 2,
+            "name": "string"
+          }
+        }
+      ]
     }
   ],
   "meta": {
@@ -302,7 +322,7 @@ Listagem pública de posts em ordem cronológica inversa (`createdAt` desc). Inc
 
 ### 5.4 `GET /api/posts/:id`
 
-Consulta pública de um post por id, com nome do autor.
+Consulta pública de um post por id, com nome do autor, quantidade de likes e todas as replies, ordenadas da mais antiga para a mais recente.
 
 | | |
 |--|--|
@@ -327,7 +347,19 @@ Consulta pública de um post por id, com nome do autor.
   "author": {
     "id": 1,
     "name": "string"
-  }
+  },
+  "likesCount": 3,
+  "replies": [
+    {
+      "id": 1,
+      "content": "string",
+      "createdAt": "2026-08-07T21:10:00.000Z",
+      "author": {
+        "id": 2,
+        "name": "string"
+      }
+    }
+  ]
 }
 ```
 
@@ -486,6 +518,141 @@ Nenhum.
 
 ---
 
+### 5.8 `POST /api/posts/:id/likes`
+
+Curte um post como o usuário autenticado. Cada usuário pode ter no máximo um like por post; repetir a requisição é idempotente e não cria likes duplicados.
+
+| | |
+|--|--|
+| **Authorization** | Sim — `Bearer <token>` |
+
+#### Input — `params`
+
+| Campo | Tipo | Obrigatório | Regras (Zod) |
+|-------|------|-------------|--------------|
+| `id` | `number` (coerce) | Sim | Inteiro positivo |
+
+#### Respostas
+
+**201 Created** — corpo vazio. Também retornado se o usuário já curtiu o post.
+
+**400** — `VALIDATION_ERROR` — `id` inválido
+
+**401** — `UNAUTHORIZED`
+
+**404** — `NOT_FOUND` — post inexistente
+
+---
+
+### 5.9 `DELETE /api/posts/:id/likes`
+
+Remove o like do usuário autenticado no post.
+
+| | |
+|--|--|
+| **Authorization** | Sim — `Bearer <token>` |
+
+#### Input — `params`
+
+| Campo | Tipo | Obrigatório | Regras (Zod) |
+|-------|------|-------------|--------------|
+| `id` | `number` (coerce) | Sim | Inteiro positivo |
+
+#### Respostas
+
+**204 No Content** — corpo vazio; também retornado se o usuário ainda não curtia o post.
+
+**400** — `VALIDATION_ERROR` — `id` inválido
+
+**401** — `UNAUTHORIZED`
+
+**404** — `NOT_FOUND` — post inexistente
+
+---
+
+### 5.10 `POST /api/posts/:id/replies`
+
+Cria uma reply no post indicado. Replies não podem responder a outras replies e não aceitam edição. O autor é o usuário autenticado.
+
+| | |
+|--|--|
+| **Authorization** | Sim — `Bearer <token>` |
+| **Content-Type** | `application/json` |
+
+#### Input — `params`
+
+| Campo | Tipo | Obrigatório | Regras (Zod) |
+|-------|------|-------------|--------------|
+| `id` | `number` (coerce) | Sim | Inteiro positivo |
+
+#### Input — `body`
+
+| Campo | Tipo | Obrigatório | Regras (Zod) |
+|-------|------|-------------|--------------|
+| `content` | `string` | Sim | Não vazio; trim |
+
+#### Respostas
+
+**201 Created**
+
+```json
+{
+  "id": 1,
+  "content": "string",
+  "createdAt": "2026-08-07T21:10:00.000Z",
+  "author": {
+    "id": 2,
+    "name": "string"
+  }
+}
+```
+
+**400** — `VALIDATION_ERROR` — `id` ou body inválido
+
+**401** — `UNAUTHORIZED`
+
+**404** — `NOT_FOUND` — post inexistente
+
+---
+
+### 5.11 `DELETE /api/posts/:postId/replies/:replyId`
+
+Apaga uma reply existente. Somente o autor da reply pode excluí-la.
+
+| | |
+|--|--|
+| **Authorization** | Sim — `Bearer <token>` |
+
+#### Input — `params`
+
+| Campo | Tipo | Obrigatório | Regras (Zod) |
+|-------|------|-------------|--------------|
+| `postId` | `number` (coerce) | Sim | Inteiro positivo |
+| `replyId` | `number` (coerce) | Sim | Inteiro positivo |
+
+#### Respostas
+
+**204 No Content** — corpo vazio
+
+**400** — `VALIDATION_ERROR` — `postId` ou `replyId` inválido
+
+**401** — `UNAUTHORIZED`
+
+**403** — `FORBIDDEN` — reply pertence a outro usuário
+
+```json
+{
+  "error": {
+    "code": "FORBIDDEN",
+    "message": "You can only delete your own replies"
+  }
+}
+```
+
+**404** — `NOT_FOUND` — post ou reply inexistente, ou reply não pertence ao post indicado
+
+---
+
 ## 6. Matriz de erros por endpoint
 
 | Endpoint | 400 | 401 | 403 | 404 | 409 |
@@ -497,6 +664,10 @@ Nenhum.
 | `POST /api/posts` | ✓ | ✓ | | | |
 | `PUT /api/posts/:id` | ✓ | ✓ | ✓ | ✓ | |
 | `DELETE /api/posts/:id` | ✓ | ✓ | ✓ | ✓ | |
+| `POST /api/posts/:id/likes` | ✓ | ✓ | | ✓ | |
+| `DELETE /api/posts/:id/likes` | ✓ | ✓ | | ✓ | |
+| `POST /api/posts/:id/replies` | ✓ | ✓ | | ✓ | |
+| `DELETE /api/posts/:postId/replies/:replyId` | ✓ | ✓ | ✓ | ✓ | |
 
 Erros **500** (`INTERNAL_ERROR`) podem ocorrer em qualquer endpoint diante de falha inesperada.
 
@@ -508,4 +679,4 @@ Erros **500** (`INTERNAL_ERROR`) podem ocorrer em qualquer endpoint diante de fa
 - Logout / invalidação explícita de sessão.
 - Papéis e permissões além de autenticado vs público.
 - Soft delete, status de publicação, slug, rascunhos.
-- Upload de mídia, comentários, likes, tags.
+- Upload de mídia, threads de replies, likes em replies, paginação de replies, edição de replies e tags.

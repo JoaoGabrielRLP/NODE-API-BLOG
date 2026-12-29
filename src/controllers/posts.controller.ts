@@ -1,26 +1,33 @@
 import type { Request, Response } from 'express';
 import { toListPostsResponseDto, toPostResponseDto } from '../dtos/posts/post-response.dto.js';
 import { DrizzlePostsRepository } from '../repositories/drizzle-posts.repository.js';
+import { DrizzleLikesRepository } from '../repositories/drizzle-likes.repository.js';
 import {
   createPostBodySchema,
   listPostsQuerySchema,
   postIdParamsSchema,
   updatePostBodySchema,
 } from '../schemas/posts.schemas.js';
+import { likeParamsSchema } from '../schemas/likes.schemas.js';
 import { validate } from '../utils/validate.js';
 import { CreatePostUseCase } from '../use-cases/posts/create-post.js';
 import { DeletePostUseCase } from '../use-cases/posts/delete-post.js';
 import { GetPostUseCase } from '../use-cases/posts/get-post.js';
 import { ListPostsUseCase } from '../use-cases/posts/list-posts.js';
 import { UpdatePostUseCase } from '../use-cases/posts/update-post.js';
+import { LikePostUseCase } from '../use-cases/posts/like-post.js';
+import { UnlikePostUseCase } from '../use-cases/posts/unlike-post.js';
 
 const postsRepository = new DrizzlePostsRepository();
+const likesRepository = new DrizzleLikesRepository();
 
 const listPosts = new ListPostsUseCase(postsRepository);
 const getPost = new GetPostUseCase(postsRepository);
 const createPost = new CreatePostUseCase(postsRepository);
 const updatePost = new UpdatePostUseCase(postsRepository);
 const deletePost = new DeletePostUseCase(postsRepository);
+const likePost = new LikePostUseCase(postsRepository, likesRepository);
+const unlikePost = new UnlikePostUseCase(postsRepository, likesRepository);
 
 export async function listPostsController(req: Request, res: Response): Promise<void> {
   const query = validate(listPostsQuerySchema, req.query);
@@ -54,6 +61,20 @@ export async function updatePostController(req: Request, res: Response): Promise
 export async function deletePostController(req: Request, res: Response): Promise<void> {
   const params = validate(postIdParamsSchema, req.params);
   await deletePost.execute({ author: req.user!, postId: params.id });
+
+  res.status(204).send();
+}
+
+export async function likePostController(req: Request, res: Response): Promise<void> {
+  const params = validate(likeParamsSchema, req.params);
+  await likePost.execute({ user: req.user!, postId: params.id });
+
+  res.status(201).send();
+}
+
+export async function unlikePostController(req: Request, res: Response): Promise<void> {
+  const params = validate(likeParamsSchema, req.params);
+  await unlikePost.execute({ user: req.user!, postId: params.id });
 
   res.status(204).send();
 }
