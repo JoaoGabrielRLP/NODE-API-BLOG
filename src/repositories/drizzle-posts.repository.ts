@@ -1,6 +1,6 @@
 import { count, desc, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { posts, users } from '../db/schema.js';
+import { likes, posts, users } from '../db/schema.js';
 import type {
   CreatePostData,
   ListWithAuthorResult,
@@ -23,9 +23,12 @@ export class DrizzlePostsRepository implements PostsRepository {
           createdAt: posts.createdAt,
           authorId: users.id,
           authorName: users.name,
+          likesCount: count(likes.id),
         })
         .from(posts)
         .innerJoin(users, eq(posts.authorId, users.id))
+        .leftJoin(likes, eq(posts.id, likes.postId))
+        .groupBy(posts.id, users.id, users.name)
         .orderBy(desc(posts.createdAt))
         .limit(limit)
         .offset(offset),
@@ -44,10 +47,13 @@ export class DrizzlePostsRepository implements PostsRepository {
         createdAt: posts.createdAt,
         authorId: users.id,
         authorName: users.name,
+        likesCount: count(likes.id),
       })
       .from(posts)
       .innerJoin(users, eq(posts.authorId, users.id))
+      .leftJoin(likes, eq(posts.id, likes.postId))
       .where(eq(posts.id, postId))
+      .groupBy(posts.id, users.id, users.name)
       .limit(1);
 
     return row ?? null;

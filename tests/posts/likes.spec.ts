@@ -89,6 +89,41 @@ describe('POST and DELETE /api/posts/:id/likes', () => {
     expect(stored).toHaveLength(0);
   });
 
+  it('exposes the current like count on public post responses', async () => {
+    const alice = await registerUser('Alice', 'alice@example.com');
+    const bob = await registerUser('Bob', 'bob@example.com');
+    const post = await createPost(alice.token);
+
+    const beforeLikeList = await request(app).get('/api/posts');
+    const beforeLikeGet = await request(app).get(`/api/posts/${post.id}`);
+
+    expect(beforeLikeList.body.data[0].likesCount).toBe(0);
+    expect(beforeLikeGet.body.likesCount).toBe(0);
+
+    await request(app)
+      .post(`/api/posts/${post.id}/likes`)
+      .set('Authorization', `Bearer ${alice.token}`);
+    await request(app)
+      .post(`/api/posts/${post.id}/likes`)
+      .set('Authorization', `Bearer ${bob.token}`);
+
+    const afterLikesList = await request(app).get('/api/posts');
+    const afterLikesGet = await request(app).get(`/api/posts/${post.id}`);
+
+    expect(afterLikesList.body.data[0].likesCount).toBe(2);
+    expect(afterLikesGet.body.likesCount).toBe(2);
+
+    await request(app)
+      .delete(`/api/posts/${post.id}/likes`)
+      .set('Authorization', `Bearer ${alice.token}`);
+
+    const afterUnlikeList = await request(app).get('/api/posts');
+    const afterUnlikeGet = await request(app).get(`/api/posts/${post.id}`);
+
+    expect(afterUnlikeList.body.data[0].likesCount).toBe(1);
+    expect(afterUnlikeGet.body.likesCount).toBe(1);
+  });
+
   it('returns validation, auth and not found errors', async () => {
     const alice = await registerUser('Alice', 'alice@example.com');
 

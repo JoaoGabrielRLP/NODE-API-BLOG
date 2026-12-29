@@ -13,6 +13,7 @@ export type PostWithAuthorRow = {
   createdAt: Date;
   authorId: number;
   authorName: string;
+  likesCount: number;
 };
 
 export type CreatePostData = {

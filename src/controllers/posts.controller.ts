@@ -1,5 +1,9 @@
 import type { Request, Response } from 'express';
-import { toListPostsResponseDto, toPostResponseDto } from '../dtos/posts/post-response.dto.js';
+import {
+  toListPostsResponseDto,
+  toPostResponseDto,
+  toPostWithLikesResponseDto,
+} from '../dtos/posts/post-response.dto.js';
 import { DrizzlePostsRepository } from '../repositories/drizzle-posts.repository.js';
 import { DrizzleLikesRepository } from '../repositories/drizzle-likes.repository.js';
 import {
@@ -40,7 +44,7 @@ export async function getPostController(req: Request, res: Response): Promise<vo
   const params = validate(postIdParamsSchema, req.params);
   const post = await getPost.execute({ postId: params.id });
 
-  res.status(200).json(toPostResponseDto(post, { id: post.authorId, name: post.authorName }));
+  res.status(200).json(toPostWithLikesResponseDto(post, { id: post.authorId, name: post.authorName }));
 }
 
 export async function createPostController(req: Request, res: Response): Promise<void> {

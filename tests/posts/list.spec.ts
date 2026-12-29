@@ -78,6 +78,7 @@ describe('GET /api/posts', () => {
         content: 'Content 3',
         createdAt: third.createdAt,
         author: { id: alice.user.id, name: 'Alice' },
+        likesCount: 0,
       },
       {
         id: second.id,
@@ -85,6 +86,7 @@ describe('GET /api/posts', () => {
         content: 'Content 2',
         createdAt: second.createdAt,
         author: { id: bob.user.id, name: 'Bob' },
+        likesCount: 0,
       },
       {
         id: first.id,
@@ -92,6 +94,7 @@ describe('GET /api/posts', () => {
         content: 'Content 1',
         createdAt: first.createdAt,
         author: { id: alice.user.id, name: 'Alice' },
+        likesCount: 0,
       },
     ]);
     expect(response.body.data.every((post: { author: { email?: string } }) => post.author.email === undefined)).toBe(
@@ -157,6 +160,7 @@ describe('GET /api/posts', () => {
           content: 'World',
           createdAt: post.createdAt,
           author: { id: user.id, name: 'Alice' },
+          likesCount: 0,
         },
       ],
       meta: {
