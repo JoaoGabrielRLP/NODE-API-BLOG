@@ -21,9 +21,14 @@ import { ListPostsUseCase } from '../use-cases/posts/list-posts.js';
 import { UpdatePostUseCase } from '../use-cases/posts/update-post.js';
 import { LikePostUseCase } from '../use-cases/posts/like-post.js';
 import { UnlikePostUseCase } from '../use-cases/posts/unlike-post.js';
+import { DrizzleRepliesRepository } from '../repositories/drizzle-replies.repository.js';
+import { createReplyBodySchema, createReplyParamsSchema } from '../schemas/replies.schemas.js';
+import { CreateReplyUseCase } from '../use-cases/posts/create-reply.js';
+import { toReplyResponseDto } from '../dtos/posts/reply-response.dto.js';
 
 const postsRepository = new DrizzlePostsRepository();
 const likesRepository = new DrizzleLikesRepository();
+const repliesRepository = new DrizzleRepliesRepository();
 
 const listPosts = new ListPostsUseCase(postsRepository);
 const getPost = new GetPostUseCase(postsRepository);
@@ -32,6 +37,7 @@ const updatePost = new UpdatePostUseCase(postsRepository);
 const deletePost = new DeletePostUseCase(postsRepository);
 const likePost = new LikePostUseCase(postsRepository, likesRepository);
 const unlikePost = new UnlikePostUseCase(postsRepository, likesRepository);
+const createReply = new CreateReplyUseCase(postsRepository, repliesRepository);
 
 export async function listPostsController(req: Request, res: Response): Promise<void> {
   const query = validate(listPostsQuerySchema, req.query);
@@ -81,4 +87,16 @@ export async function unlikePostController(req: Request, res: Response): Promise
   await unlikePost.execute({ user: req.user!, postId: params.id });
 
   res.status(204).send();
+}
+
+export async function createReplyController(req: Request, res: Response): Promise<void> {
+  const params = validate(createReplyParamsSchema, req.params);
+  const body = validate(createReplyBodySchema, req.body);
+  const reply = await createReply.execute({
+    user: req.user!,
+    postId: params.id,
+    content: body.content,
+  });
+
+  res.status(201).json(toReplyResponseDto(reply, req.user!));
 }
