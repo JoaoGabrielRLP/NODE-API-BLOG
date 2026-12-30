@@ -35,8 +35,8 @@ const postsRepository = new DrizzlePostsRepository();
 const likesRepository = new DrizzleLikesRepository();
 const repliesRepository = new DrizzleRepliesRepository();
 
-const listPosts = new ListPostsUseCase(postsRepository);
-const getPost = new GetPostUseCase(postsRepository);
+const listPosts = new ListPostsUseCase(postsRepository, repliesRepository);
+const getPost = new GetPostUseCase(postsRepository, repliesRepository);
 const createPost = new CreatePostUseCase(postsRepository);
 const updatePost = new UpdatePostUseCase(postsRepository);
 const deletePost = new DeletePostUseCase(postsRepository);

@@ -61,6 +61,44 @@ describe('POST /api/posts/:id/replies', () => {
     expect(stored.authorId).toBe(alice.user.id);
   });
 
+  it('includes replies on public post list and detail responses in oldest-first order', async () => {
+    const alice = await registerUser('Alice', 'alice@example.com');
+    const bob = await registerUser('Bob', 'bob@example.com');
+    const post = await createPost(alice.token);
+
+    await request(app)
+      .post(`/api/posts/${post.id}/replies`)
+      .set('Authorization', `Bearer ${alice.token}`)
+      .send({ content: 'First reply' });
+    await request(app)
+      .post(`/api/posts/${post.id}/replies`)
+      .set('Authorization', `Bearer ${bob.token}`)
+      .send({ content: 'Second reply' });
+
+    const listResponse = await request(app).get('/api/posts');
+    const detailResponse = await request(app).get(`/api/posts/${post.id}`);
+
+    expect(listResponse.status).toBe(200);
+    expect(detailResponse.status).toBe(200);
+
+    for (const responseBody of [listResponse.body.data[0], detailResponse.body]) {
+      expect(responseBody.replies).toEqual([
+        {
+          id: expect.any(Number),
+          content: 'First reply',
+          createdAt: expect.any(String),
+          author: { id: alice.user.id, name: 'Alice' },
+        },
+        {
+          id: expect.any(Number),
+          content: 'Second reply',
+          createdAt: expect.any(String),
+          author: { id: bob.user.id, name: 'Bob' },
+        },
+      ]);
+    }
+  });
+
   it('returns validation, auth and post-not-found errors', async () => {
     const alice = await registerUser('Alice', 'alice@example.com');
     const post = await createPost(alice.token);
@@ -93,10 +131,6 @@ describe('POST /api/posts/:id/replies', () => {
       message: 'Post not found',
     });
   });
-});
-
-afterAll(async () => {
-  await closeDatabase();
 });
 
 describe('DELETE /api/posts/:postId/replies/:replyId', () => {
@@ -197,4 +231,8 @@ describe('DELETE /api/posts/:postId/replies/:replyId', () => {
     expect(replyOnDifferentPost.body.error.code).toBe('NOT_FOUND');
     expect(await db.select().from(replies).where(eq(replies.id, reply.id))).toHaveLength(1);
   });
+});
+
+afterAll(async () => {
+  await closeDatabase();
 });

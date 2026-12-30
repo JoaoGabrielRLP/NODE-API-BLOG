@@ -1,3 +1,5 @@
+import type { ReplyResponseDto } from './reply-response.dto.js';
+
 type PostLike = {
   id: number;
   title: string;
@@ -14,6 +16,13 @@ type PostWithAuthorLike = PostLike & {
   authorId: number;
   authorName: string;
   likesCount: number;
+  replies: Array<{
+    id: number;
+    content: string;
+    createdAt: Date;
+    authorId: number;
+    authorName: string;
+  }>;
 };
 
 export type PostResponseDto = {
@@ -29,6 +38,7 @@ export type PostResponseDto = {
 
 export type PostWithLikesResponseDto = PostResponseDto & {
   likesCount: number;
+  replies: ReplyResponseDto[];
 };
 
 export type ListPostsResponseDto = {
@@ -52,12 +62,27 @@ export function toPostResponseDto(post: PostLike, author: AuthorLike): PostRespo
 }
 
 export function toPostWithLikesResponseDto(
-  post: PostLike & { likesCount: number },
+  post: PostLike & {
+    likesCount: number;
+    replies?: Array<{
+      id: number;
+      content: string;
+      createdAt: Date;
+      authorId: number;
+      authorName: string;
+    }>;
+  },
   author: AuthorLike,
 ): PostWithLikesResponseDto {
   return {
     ...toPostResponseDto(post, author),
     likesCount: post.likesCount,
+    replies: (post.replies ?? []).map((reply) => ({
+      id: reply.id,
+      content: reply.content,
+      createdAt: reply.createdAt.toISOString(),
+      author: { id: reply.authorId, name: reply.authorName },
+    })),
   };
 }
 

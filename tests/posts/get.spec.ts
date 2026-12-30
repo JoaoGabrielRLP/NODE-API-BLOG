@@ -56,6 +56,7 @@ describe('GET /api/posts/:id', () => {
         name: 'Alice',
       },
       likesCount: 0,
+      replies: [],
     });
     expect(response.body.author.email).toBeUndefined();
     expect(response.body.createdAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);

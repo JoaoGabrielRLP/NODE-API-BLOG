@@ -1,10 +1,11 @@
-import { and, eq } from 'drizzle-orm';
+import { and, asc, eq } from 'drizzle-orm';
 import { db } from '../db/index.js';
-import { replies } from '../db/schema.js';
+import { replies, users } from '../db/schema.js';
 import type {
   CreateReplyData,
   RepliesRepository,
   ReplyRecord,
+  ReplyWithAuthorRow,
 } from './replies.repository.js';
 
 export class DrizzleRepliesRepository implements RepliesRepository {
@@ -25,6 +26,22 @@ export class DrizzleRepliesRepository implements RepliesRepository {
       });
 
     return reply;
+  }
+
+  async listByPostId(postId: number): Promise<ReplyWithAuthorRow[]> {
+    return db
+      .select({
+        id: replies.id,
+        content: replies.content,
+        createdAt: replies.createdAt,
+        authorId: replies.authorId,
+        postId: replies.postId,
+        authorName: users.name,
+      })
+      .from(replies)
+      .innerJoin(users, eq(replies.authorId, users.id))
+      .where(eq(replies.postId, postId))
+      .orderBy(asc(replies.createdAt), asc(replies.id));
   }
 
   async findByIdAndPostId(replyId: number, postId: number): Promise<ReplyRecord | null> {

@@ -12,8 +12,13 @@ export type CreateReplyData = {
   postId: number;
 };
 
+export type ReplyWithAuthorRow = ReplyRecord & {
+  authorName: string;
+};
+
 export interface RepliesRepository {
   create(data: CreateReplyData): Promise<ReplyRecord>;
+  listByPostId(postId: number): Promise<ReplyWithAuthorRow[]>;
   findByIdAndPostId(replyId: number, postId: number): Promise<ReplyRecord | null>;
   delete(replyId: number, postId: number): Promise<void>;
 }
