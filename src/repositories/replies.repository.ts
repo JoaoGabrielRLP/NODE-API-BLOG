@@ -14,4 +14,6 @@ export type CreateReplyData = {
 
 export interface RepliesRepository {
   create(data: CreateReplyData): Promise<ReplyRecord>;
+  findByIdAndPostId(replyId: number, postId: number): Promise<ReplyRecord | null>;
+  delete(replyId: number, postId: number): Promise<void>;
 }

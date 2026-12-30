@@ -22,8 +22,13 @@ import { UpdatePostUseCase } from '../use-cases/posts/update-post.js';
 import { LikePostUseCase } from '../use-cases/posts/like-post.js';
 import { UnlikePostUseCase } from '../use-cases/posts/unlike-post.js';
 import { DrizzleRepliesRepository } from '../repositories/drizzle-replies.repository.js';
-import { createReplyBodySchema, createReplyParamsSchema } from '../schemas/replies.schemas.js';
+import {
+  createReplyBodySchema,
+  createReplyParamsSchema,
+  deleteReplyParamsSchema,
+} from '../schemas/replies.schemas.js';
 import { CreateReplyUseCase } from '../use-cases/posts/create-reply.js';
+import { DeleteReplyUseCase } from '../use-cases/posts/delete-reply.js';
 import { toReplyResponseDto } from '../dtos/posts/reply-response.dto.js';
 
 const postsRepository = new DrizzlePostsRepository();
@@ -38,6 +43,7 @@ const deletePost = new DeletePostUseCase(postsRepository);
 const likePost = new LikePostUseCase(postsRepository, likesRepository);
 const unlikePost = new UnlikePostUseCase(postsRepository, likesRepository);
 const createReply = new CreateReplyUseCase(postsRepository, repliesRepository);
+const deleteReply = new DeleteReplyUseCase(repliesRepository);
 
 export async function listPostsController(req: Request, res: Response): Promise<void> {
   const query = validate(listPostsQuerySchema, req.query);
@@ -99,4 +105,15 @@ export async function createReplyController(req: Request, res: Response): Promis
   });
 
   res.status(201).json(toReplyResponseDto(reply, req.user!));
+}
+
+export async function deleteReplyController(req: Request, res: Response): Promise<void> {
+  const params = validate(deleteReplyParamsSchema, req.params);
+  await deleteReply.execute({
+    user: req.user!,
+    postId: params.postId,
+    replyId: params.replyId,
+  });
+
+  res.status(204).send();
 }
